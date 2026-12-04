@@ -93,7 +93,7 @@ describe("keypad and keyboard", () => {
 
     await waitFor(() => shows(app.value(), "5"));
     expect(await sentRequests()).toEqual([
-      { path: "/api/add", body: { firstOperand: 2, secondOperand: 3 } },
+      { path: "/api/add", body: { firstOperand: "2", secondOperand: "3" } },
     ]);
   });
 
@@ -148,7 +148,7 @@ describe("keypad and keyboard", () => {
     await waitFor(() => shows(app.value(), "1,000"));
   });
 
-  it("sends a result shown with a thousands separator as a plain number", async () => {
+  it("sends a result shown with a thousands separator as a plain string", async () => {
     const sentRequests = recordRequests();
     const app = renderApp();
     await app.click("9", "9", "9", "Plus", "1", "Equals");
@@ -158,22 +158,24 @@ describe("keypad and keyboard", () => {
 
     await waitFor(() => shows(app.value(), "1,001"));
     expect((await sentRequests())[1].body).toEqual({
-      firstOperand: 1000,
-      secondOperand: 1,
+      firstOperand: "1000",
+      secondOperand: "1",
     });
   });
 });
 
-describe("results the backend sends in exponent form", () => {
-  it("shows a tiny result as plain digits", async () => {
+describe("results the backend displays in scientific notation", () => {
+  it("shows a tiny result in scientific notation with a true minus sign", async () => {
     server.use(
-      http.post(OPERATION_URL, () => HttpResponse.json({ result: 1e-10 })),
+      http.post(OPERATION_URL, () =>
+        HttpResponse.json({ result: "1E-11", display: "1e-11" }),
+      ),
     );
     const app = renderApp();
 
     await app.click("2", "Plus", "3", "Equals");
 
-    await waitFor(() => shows(app.value(), "0.0000000001"));
+    await waitFor(() => shows(app.value(), "1e−11"));
   });
 });
 
@@ -228,8 +230,8 @@ describe("errors", () => {
 
     await waitFor(() => shows(app.value(), "5"));
     expect((await sentRequests()).map((request) => request.body)).toEqual([
-      { firstOperand: 2, secondOperand: 3 },
-      { firstOperand: 2, secondOperand: 3 },
+      { firstOperand: "2", secondOperand: "3" },
+      { firstOperand: "2", secondOperand: "3" },
     ]);
   });
 

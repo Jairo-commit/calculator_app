@@ -34,15 +34,15 @@ One endpoint per operation, all `POST`, all JSON.
 
 | Path | Body |
 |---|---|
-| `/api/add`, `/api/subtract`, `/api/multiply`, `/api/divide`, `/api/power` | `{ "firstOperand": 2, "secondOperand": 3 }` |
-| `/api/sqrt`, `/api/percent` | `{ "firstOperand": 9 }` |
+| `/api/add`, `/api/subtract`, `/api/multiply`, `/api/divide`, `/api/power` | `{ "firstOperand": "2", "secondOperand": "3" }` |
+| `/api/sqrt`, `/api/percent` | `{ "firstOperand": "9" }` |
 
-- Success: `200 { "result": 5 }`
+- Success: `200 { "result": "5", "display": "5" }`
 - Error: `400 { "error": "Can’t divide by zero" }`
 
-Error messages: Can’t divide by zero · Can’t take the square root of a negative number · Can’t raise 0 to a negative power · Result isn’t a real number · Result is too large to display · Enter a number · Invalid request body.
+Error messages: Can’t divide by zero · Can’t take the square root of a negative number · Can’t raise 0 to a negative power · Result isn’t a real number · Result is too large to display · Result is too small to display · Enter a number · Invalid number · Invalid request body.
 
-Results are rounded to at most 10 decimals, so `0.1 + 0.2` gives `0.3`.
+Math is decimal with 34 digits and `display` is rounded once to 15 significant digits, in scientific notation below `1e-7` or from `1e15` up, so `0.1 + 0.2` gives `0.3`.
 
 ## Code layout
 
@@ -64,4 +64,4 @@ frontend/src/
 ## Stack
 
 - **Frontend:** React, TypeScript, MUI, Axios, TanStack Query
-- **Backend:** Go, standard library only
+- **Backend:** Go standard library plus `apd` for decimal math

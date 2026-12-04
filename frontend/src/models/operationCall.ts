@@ -1,9 +1,9 @@
 import type { BinaryOperation, UnaryOperation } from "./operation";
 
 export type OperationCall =
-  | { operation: UnaryOperation; firstOperand: number }
+  | { operation: UnaryOperation; firstOperand: string }
   | {
       operation: BinaryOperation;
-      firstOperand: number;
-      secondOperand: number;
+      firstOperand: string;
+      secondOperand: string;
     };

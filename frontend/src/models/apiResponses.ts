@@ -1,5 +1,6 @@
 export interface ResultResponse {
-  result: number;
+  result: string;
+  display: string;
 }
 
 export interface ErrorResponse {

@@ -29,25 +29,27 @@ The frontend reaches the backend through the Vite proxy (`/api` → `http://back
 
 ## API
 
-One `POST` endpoint per operation. The body is JSON, and `secondOperand` is omitted for `sqrt` and `percent`.
+One `POST` endpoint per operation. The body is JSON, operands are **strings**, and `secondOperand` is omitted for `sqrt` and `percent`.
 
 | Path | Body | Result |
 |---|---|---|
-| `/api/add` | `{"firstOperand": 2, "secondOperand": 3}` | `{"result": 5}` |
-| `/api/subtract` | `{"firstOperand": 2, "secondOperand": 3}` | `{"result": -1}` |
-| `/api/multiply` | `{"firstOperand": 2, "secondOperand": 3}` | `{"result": 6}` |
-| `/api/divide` | `{"firstOperand": 6, "secondOperand": 3}` | `{"result": 2}` |
-| `/api/power` | `{"firstOperand": 2, "secondOperand": 10}` | `{"result": 1024}` |
-| `/api/sqrt` | `{"firstOperand": 9}` | `{"result": 3}` |
-| `/api/percent` | `{"firstOperand": 15}` | `{"result": 0.15}` |
+| `/api/add` | `{"firstOperand": "2", "secondOperand": "3"}` | `{"result": "5", "display": "5"}` |
+| `/api/subtract` | `{"firstOperand": "2", "secondOperand": "3"}` | `{"result": "-1", "display": "-1"}` |
+| `/api/multiply` | `{"firstOperand": "2", "secondOperand": "3"}` | `{"result": "6", "display": "6"}` |
+| `/api/divide` | `{"firstOperand": "6", "secondOperand": "3"}` | `{"result": "2.000000000000000000000000000000000", "display": "2"}` |
+| `/api/power` | `{"firstOperand": "2", "secondOperand": "10"}` | `{"result": "1024", "display": "1024"}` |
+| `/api/sqrt` | `{"firstOperand": "9"}` | `{"result": "3.000000000000000000000000000000000", "display": "3"}` |
+| `/api/percent` | `{"firstOperand": "15"}` | `{"result": "0.1500000000000000000000000000000000", "display": "0.15"}` |
+
+`result` is the full-precision value (up to 34 digits). Send it back as the operand of the next operation, and show `display` on screen.
 
 ```bash
 curl -s -X POST localhost:8080/api/add -H 'Content-Type: application/json' \
-  --data '{"firstOperand":2,"secondOperand":3}'
-# 200 {"result":5}
+  --data '{"firstOperand":"0.1","secondOperand":"0.2"}'
+# 200 {"result":"0.3","display":"0.3"}
 
 curl -s -X POST localhost:8080/api/divide -H 'Content-Type: application/json' \
-  --data '{"firstOperand":1,"secondOperand":0}'
+  --data '{"firstOperand":"1","secondOperand":"0"}'
 # 400 {"error":"Can’t divide by zero"}
 ```
 
@@ -59,11 +61,18 @@ Anything the user can fix returns `400 {"error": "..."}` with a message ready fo
 | Can’t take the square root of a negative number | `sqrt` with `firstOperand` < 0 |
 | Can’t raise 0 to a negative power | `power` with base 0 and a negative exponent |
 | Result isn’t a real number | e.g. a negative base to a fractional power |
-| Result is too large / too small to display | outside ±999,999,999,999,999, or non-zero but rounds to 0 at 10 decimals |
+| Result is too large / too small to display | a magnitude of 1e10000 or more, or a non-zero result below 1e-9999 |
 | Enter a number | an operand is missing or `null` |
-| Invalid request body | malformed JSON, empty body, unknown field, or body over 1 KiB |
+| Invalid number | an operand that is not a plain decimal string, is over 64 characters, or has an exponent outside ±9999 |
+| Invalid request body | malformed JSON, empty body, unknown field, body over 1 KiB, or a JSON number as an operand |
 
 An unknown path is `404`, a wrong method `405`, and any other failure `500 {"error": "Internal server error"}`.
+
+## Precision
+
+All math is decimal, not floating point: [`apd`](https://github.com/cockroachdb/apd) calculates with 34 significant digits, so `0.1 + 0.2` is exactly `0.3` and `1 ÷ 3 × 3` is `1`. Numbers travel as strings in both directions, so nothing is rounded by JSON or by JavaScript.
+
+The only rounding for people is done once, for `display`: 15 significant digits, halves rounded up, trailing zeros removed. A result from `1e-7` up to just under `1e15` is shown in plain digits, and anything else in scientific notation (`1e-11`, `9.9999998e+15`). Floats are not used because they cannot hold `0.1` exactly, and rounding afterwards only hides the error.
 
 ## Tests and coverage
 
@@ -78,7 +87,7 @@ docker compose run --rm --no-deps frontend npm run lint    # also: format:check,
 
 | Layer | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|
-| Backend (Go) | 96.1% | — | — | — |
+| Backend (Go) | 96.6% | — | — | — |
 | Frontend (React) | 97.4% | 93.8% | 100% | 98.5% |
 
 The coverage commands write HTML reports to `backend/coverage.html` and `frontend/coverage/index.html` (not committed). Open them from the repository root:
@@ -99,8 +108,8 @@ The prompt used to build this project was to follow [DESIGN.md](DESIGN.md), the 
 
 - **The backend does all the math, the frontend none.** Every result, rounding rule and limit lives in `backend/operations/`, so the rules exist in one place.
 - **One endpoint per operation** instead of one `/api/calculate` with an operator field. Each route says what it does, and one- and two-operand operations validate their own input.
-- **Go standard library only.** `net/http` with Go 1.22+ routing (`POST /api/add`) is enough for seven endpoints, with no dependencies to maintain.
-- **Exact numbers or an error, never a wrong number.** Results are rounded to 10 decimals and 15 significant digits, the most a 64-bit float holds exactly, and must fit in 15 digits. This also removes floating-point noise (`0.1 + 0.2` gives `0.3`) and turns `-0` into `0`.
+- **One backend dependency.** `net/http` with Go 1.22+ routing (`POST /api/add`) is enough for seven endpoints, and `apd` provides the decimal arithmetic.
+- **Exact numbers or an error, never a wrong number.** The math runs in 34-digit decimal and is rounded once, to 15 significant digits, for display only. Large and small results switch to scientific notation instead of being refused, and an error is returned only beyond 1e±9999. This removes floating-point noise (`0.1 + 0.2` gives `0.3`) and turns `-0` into `0`.
 - **A pocket calculator, not an expression field.** There is no parser and no way to type an invalid expression, so frontend validation is just typing limits: 15 digits, 10 decimals, one decimal point.
 - **Logic separated from rendering.** `lib/calculatorReducer.ts` is a pure reducer tested on its own, `hooks/useCalculator.ts` owns side effects (TanStack Query for pending state, Retry and dropping late answers), and the components only render props. Shared types live in `models/`, mirroring the backend.
 - **Errors split by cause.** A `400` shows its message on the display; a network failure, a 10 s timeout or a 5xx shows a Retry snackbar and keeps the input.
