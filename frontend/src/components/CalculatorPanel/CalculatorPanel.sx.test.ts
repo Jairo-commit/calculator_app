@@ -9,9 +9,11 @@ describe("fittedValueSx", () => {
     );
   });
 
-  it("shrinks the longest result, −999,999,999,999,999, to fit one line", () => {
-    expect(fittedValueSx(20)(theme).fontSize).toBe(
-      "min(48px, calc(100cqi / 20 / 0.6))",
+  it("shrinks the longest result, −0.000000123456789012345, to fit one line", () => {
+    const longestResult = "−0.000000123456789012345";
+
+    expect(fittedValueSx(longestResult.length)(theme).fontSize).toBe(
+      "min(48px, calc(100cqi / 24 / 0.6))",
     );
   });
 });

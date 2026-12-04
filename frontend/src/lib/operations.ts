@@ -17,3 +17,10 @@ const numberFormat = new Intl.NumberFormat("en-US", {
 
 export const formatResult = (value: number): string =>
   numberFormat.format(value).replace(/^-/, "−");
+
+export const formatDisplay = (display: string): string =>
+  display
+    .replace(/^-?\d+/, (integerPart) =>
+      integerPart.replace(/\B(?=(\d{3})+$)/g, ","),
+    )
+    .replaceAll("-", "−");
