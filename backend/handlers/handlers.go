@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/cockroachdb/apd/v3"
+
 	"calculator_app/backend/models"
 	"calculator_app/backend/operations"
 )
@@ -38,25 +40,38 @@ func Percent(writer http.ResponseWriter, request *http.Request) {
 	handleOneOperand(writer, request, operations.Percent)
 }
 
-func handleTwoOperands(writer http.ResponseWriter, request *http.Request, operation func(firstOperand, secondOperand float64) (float64, error)) {
+var errMissingOperand = &models.CalculationError{Message: "Enter a number"}
+
+func handleTwoOperands(writer http.ResponseWriter, request *http.Request, operation func(firstOperand, secondOperand *apd.Decimal) (*apd.Decimal, error)) {
 	requestBody, decoded := readOperands(writer, request)
 	if !decoded {
 		return
 	}
-	if requestBody.SecondOperand == nil {
-		writeError(writer, http.StatusBadRequest, "Enter a number")
+	firstOperand, err := parseOperand(requestBody.FirstOperand)
+	if err != nil {
+		writeResult(writer, nil, err)
 		return
 	}
-	result, err := operation(*requestBody.FirstOperand, *requestBody.SecondOperand)
+	secondOperand, err := parseOperand(requestBody.SecondOperand)
+	if err != nil {
+		writeResult(writer, nil, err)
+		return
+	}
+	result, err := operation(firstOperand, secondOperand)
 	writeResult(writer, result, err)
 }
 
-func handleOneOperand(writer http.ResponseWriter, request *http.Request, operation func(value float64) (float64, error)) {
+func handleOneOperand(writer http.ResponseWriter, request *http.Request, operation func(value *apd.Decimal) (*apd.Decimal, error)) {
 	requestBody, decoded := readOperands(writer, request)
 	if !decoded {
 		return
 	}
-	result, err := operation(*requestBody.FirstOperand)
+	value, err := parseOperand(requestBody.FirstOperand)
+	if err != nil {
+		writeResult(writer, nil, err)
+		return
+	}
+	result, err := operation(value)
 	writeResult(writer, result, err)
 }
 
@@ -68,14 +83,17 @@ func readOperands(writer http.ResponseWriter, request *http.Request) (models.Ope
 		writeError(writer, http.StatusBadRequest, "Invalid request body")
 		return requestBody, false
 	}
-	if requestBody.FirstOperand == nil {
-		writeError(writer, http.StatusBadRequest, "Enter a number")
-		return requestBody, false
-	}
 	return requestBody, true
 }
 
-func writeResult(writer http.ResponseWriter, result float64, err error) {
+func parseOperand(operandText *string) (*apd.Decimal, error) {
+	if operandText == nil {
+		return nil, errMissingOperand
+	}
+	return operations.Parse(*operandText)
+}
+
+func writeResult(writer http.ResponseWriter, result *apd.Decimal, err error) {
 	var calculationError *models.CalculationError
 	switch {
 	case errors.As(err, &calculationError):
@@ -83,7 +101,7 @@ func writeResult(writer http.ResponseWriter, result float64, err error) {
 	case err != nil:
 		writeError(writer, http.StatusInternalServerError, "Internal server error")
 	default:
-		writeJSON(writer, http.StatusOK, models.ResultResponse{Result: result})
+		writeJSON(writer, http.StatusOK, models.ResultResponse{Result: result.String(), Display: operations.Display(result)})
 	}
 }
 

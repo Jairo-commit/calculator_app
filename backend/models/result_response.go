@@ -1,5 +1,6 @@
 package models
 
 type ResultResponse struct {
-	Result float64 `json:"result"`
+	Result  string `json:"result"`
+	Display string `json:"display"`
 }
