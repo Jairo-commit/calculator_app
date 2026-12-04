@@ -3,6 +3,7 @@ package operations
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"calculator_app/backend/models"
@@ -64,6 +65,67 @@ func TestErrors(t *testing.T) {
 			var calculationError *models.CalculationError
 			if !errors.As(err, &calculationError) || calculationError.Message != testCase.want {
 				t.Errorf("got %v; want %q", err, testCase.want)
+			}
+		})
+	}
+}
+
+func TestParseAccepts(t *testing.T) {
+	tests := []string{"1e5", "-0.5", "1E-11", "007", strings.Repeat("1", 64), "1e9999", "1e-9999", "0e9999", "0e-9999"}
+	for _, operandText := range tests {
+		t.Run(operandText, func(t *testing.T) {
+			if _, err := Parse(operandText); err != nil {
+				t.Errorf("Parse(%q) returned %v", operandText, err)
+			}
+		})
+	}
+}
+
+func TestParseRejects(t *testing.T) {
+	tests := []string{
+		"abc", "NaN", "Infinity", "+1", "", "5.", ".5", " 1", "1\n", "1,000",
+		strings.Repeat("1", 65), "1e10000", "1e-10000", "1e100000", "1e999999", "1e99999999999", "0e99999",
+	}
+	for _, operandText := range tests {
+		t.Run(operandText, func(t *testing.T) {
+			operand, err := Parse(operandText)
+			var calculationError *models.CalculationError
+			if !errors.As(err, &calculationError) || calculationError.Message != "Invalid number" || operand != nil {
+				t.Errorf("Parse(%q) returned %v, %v; want Invalid number", operandText, operand, err)
+			}
+		})
+	}
+}
+
+func TestDisplay(t *testing.T) {
+	tests := []struct{ operandText, want string }{
+		{"123456.12345678949", "123456.123456789"},
+		{"1.000000000000005", "1.00000000000001"},
+		{"1234567.50", "1234567.5"},
+		{"100000", "100000"},
+		{"0.0000001", "0.0000001"},
+		{"0.00000001", "1e-8"},
+		{"0.00000009999999999999999", "0.0000001"},
+		{"999999999999999.4", "999999999999999"},
+		{"999999999999999.5", "1e+15"},
+		{"-0.000000000035", "-3.5e-11"},
+		{"-0", "0"},
+		{"0.000", "0"},
+		{"0E-9999", "0"},
+		{"9.99999999999999999e9999", "1e+10000"},
+	}
+	for _, testCase := range tests {
+		t.Run(testCase.operandText, func(t *testing.T) {
+			operand, err := Parse(testCase.operandText)
+			if err != nil {
+				t.Fatalf("Parse(%q) returned %v", testCase.operandText, err)
+			}
+			before := operand.String()
+			if got := Display(operand); got != testCase.want {
+				t.Errorf("Display(%q) = %q; want %q", testCase.operandText, got, testCase.want)
+			}
+			if after := operand.String(); after != before {
+				t.Errorf("Display changed its input from %q to %q", before, after)
 			}
 		})
 	}

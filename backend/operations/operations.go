@@ -2,7 +2,10 @@ package operations
 
 import (
 	"math"
+	"regexp"
 	"strconv"
+
+	"github.com/cockroachdb/apd/v3"
 
 	"calculator_app/backend/models"
 )
@@ -20,7 +23,59 @@ const (
 	maxDecimals          = 10
 	maxSignificantDigits = 15
 	largestResult        = 999_999_999_999_999
+
+	maxOperandLength      = 64
+	maxExponent           = 9999
+	minExponent           = -9999
+	smallestPlainExponent = -7
+	largestPlainExponent  = 14
 )
+
+var (
+	errInvalidNumber = &models.CalculationError{Message: "Invalid number"}
+	operandPattern   = regexp.MustCompile(`^-?\d+(\.\d+)?([eE][+-]?\d+)?$`)
+	displayContext   = apd.Context{
+		Precision:   maxSignificantDigits,
+		Rounding:    apd.RoundHalfUp,
+		MaxExponent: apd.MaxExponent,
+		MinExponent: apd.MinExponent,
+		Traps:       apd.DefaultTraps,
+	}
+)
+
+func Parse(operandText string) (*apd.Decimal, error) {
+	if len(operandText) > maxOperandLength || !operandPattern.MatchString(operandText) {
+		return nil, errInvalidNumber
+	}
+	operand, _, err := apd.NewFromString(operandText)
+	if err != nil {
+		return nil, errInvalidNumber
+	}
+	if exponent := adjustedExponent(operand); exponent > maxExponent || exponent < minExponent {
+		return nil, errInvalidNumber
+	}
+	return operand, nil
+}
+
+func Display(value *apd.Decimal) string {
+	if value.IsZero() {
+		return "0"
+	}
+	var rounded apd.Decimal
+	if _, err := displayContext.Round(&rounded, value); err != nil {
+		return value.String()
+	}
+	rounded.Reduce(&rounded)
+	exponent := adjustedExponent(&rounded)
+	if exponent >= smallestPlainExponent && exponent <= largestPlainExponent {
+		return rounded.Text('f')
+	}
+	return rounded.Text('e')
+}
+
+func adjustedExponent(value *apd.Decimal) int64 {
+	return int64(value.Exponent) + value.NumDigits() - 1
+}
 
 func finish(value float64) (float64, error) {
 	switch {
