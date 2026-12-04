@@ -59,8 +59,8 @@ func TestResults(t *testing.T) {
 		{"one third", Divide, "1", "3", "0.333333333333333"},
 		{"ten thirds", Divide, "10", "3", "3.33333333333333"},
 		{"rounds to 15 significant digits", Divide, "123456789", "7", "17636684.1428571"},
-		{"5e-11 stays", Add, "5e-11", "0", "5e-11"},
-		{"4e-11 stays", Add, "4e-11", "0", "4e-11"},
+		{"tiny positive value is kept rather than rejected or rounded to zero", Add, "5e-11", "0", "5e-11"},
+		{"smaller tiny positive value is kept rather than rejected or rounded to zero", Add, "4e-11", "0", "4e-11"},
 		{"percent", unary(Percent), "15", "", "0.15"},
 		{"percent of a tiny number", unary(Percent), "0.000000001", "", "1e-11"},
 		{"sqrt of two", unary(Sqrt), "2", "", "1.4142135623731"},
@@ -141,6 +141,7 @@ func TestErrors(t *testing.T) {
 		{"divide by negative zero", Divide, "1", "-0", "Can’t divide by zero"},
 		{"sqrt negative", unary(Sqrt), "-1", "", "Can’t take the square root of a negative number"},
 		{"zero to negative power", Power, "0", "-1", "Can’t raise 0 to a negative power"},
+		{"negative zero to negative power", Power, "-0", "-1", "Can’t raise 0 to a negative power"},
 		{"not real", Power, "-8", "0.5", "Result isn’t a real number"},
 		{"too large power", Power, "10", "10000", "Result is too large to display"},
 		{"too large product", Multiply, "1e9999", "10", "Result is too large to display"},
@@ -159,6 +160,21 @@ func TestErrors(t *testing.T) {
 				t.Errorf("got %v; want %q", err, testCase.want)
 			}
 		})
+	}
+}
+
+func TestFinishReturnsAnErrorWithoutAConditionUnchanged(t *testing.T) {
+	underlyingError := errors.New("unexpected arithmetic failure")
+	result, err := finish(apd.New(1, 0), 0, underlyingError)
+	if result != nil {
+		t.Errorf("got result %v; want nil", result)
+	}
+	if !errors.Is(err, underlyingError) {
+		t.Errorf("got %v; want %v", err, underlyingError)
+	}
+	var calculationError *models.CalculationError
+	if errors.As(err, &calculationError) {
+		t.Errorf("got CalculationError %v; want an unexpected error", calculationError)
 	}
 }
 

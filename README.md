@@ -87,7 +87,7 @@ docker compose run --rm --no-deps frontend npm run lint    # also: format:check,
 
 | Layer | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|
-| Backend (Go) | 95.7% | — | — | — |
+| Backend (Go) | 96.6% | — | — | — |
 | Frontend (React) | 97.4% | 93.8% | 100% | 98.5% |
 
 The coverage commands write HTML reports to `backend/coverage.html` and `frontend/coverage/index.html` (not committed). Open them from the repository root:

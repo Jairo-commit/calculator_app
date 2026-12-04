@@ -38,6 +38,22 @@ func TestStringOperandsReturnResultAndDisplay(t *testing.T) {
 	}
 }
 
+func TestSingleOperandOperationIgnoresTheSecondOperand(t *testing.T) {
+	recorder := postTo(Sqrt, `{"firstOperand":"9","secondOperand":"abc"}`)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status %d, want 200", recorder.Code)
+	}
+	var response struct {
+		Display string `json:"display"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("body %s: %v", recorder.Body.String(), err)
+	}
+	if response.Display != "3" {
+		t.Errorf("display %q, want %q", response.Display, "3")
+	}
+}
+
 func TestRejectedRequests(t *testing.T) {
 	tests := []struct {
 		name    string
