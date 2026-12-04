@@ -23,16 +23,17 @@ const OPERATIONS: Record<
 export function evaluate(
   operationCall: OperationCall,
 ): ResultResponse | ErrorResponse {
+  const firstOperand = Number(operationCall.firstOperand);
   const secondOperand =
-    "secondOperand" in operationCall ? operationCall.secondOperand : 0;
-  return operationCall.operation === "divide" && secondOperand === 0
-    ? { error: DIVIDE_BY_ZERO }
-    : {
-        result: OPERATIONS[operationCall.operation](
-          operationCall.firstOperand,
-          secondOperand,
-        ),
-      };
+    "secondOperand" in operationCall ? Number(operationCall.secondOperand) : 0;
+  if (operationCall.operation === "divide" && secondOperand === 0) {
+    return { error: DIVIDE_BY_ZERO };
+  }
+  const answer = OPERATIONS[operationCall.operation](
+    firstOperand,
+    secondOperand,
+  );
+  return { result: String(answer), display: String(answer) };
 }
 
 export const handlers = [

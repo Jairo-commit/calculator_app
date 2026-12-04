@@ -25,7 +25,8 @@ export function useCalculator() {
 
   const sendRequest = (request: OperationRequest) =>
     postOperation(request, {
-      onSuccess: (result) => dispatch({ type: "succeeded", request, result }),
+      onSuccess: (response) =>
+        dispatch({ type: "succeeded", request, response }),
       onError: (error) =>
         error instanceof ApiValidationError
           ? dispatch({ type: "rejected", message: error.message })

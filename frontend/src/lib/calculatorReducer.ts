@@ -4,10 +4,11 @@ import type {
 } from "../models/calculatorState";
 import type { Display } from "../models/display";
 import type { KeyId } from "../models/key";
+import type { ResultResponse } from "../models/apiResponses";
 import type { OperationRequest } from "../models/operationRequest";
 import {
   OPERATION_SYMBOLS,
-  formatResult,
+  formatDisplay,
   isBinaryOperation,
 } from "./operations";
 
@@ -16,18 +17,20 @@ const MAX_DECIMALS = 10;
 
 type CalculatorAction =
   | { type: "key"; id: KeyId }
-  | { type: "succeeded"; request: OperationRequest; result: number }
+  | { type: "succeeded"; request: OperationRequest; response: ResultResponse }
   | { type: "rejected"; message: string };
 
 export const initialState: CalculatorState = {
   text: "0",
-  value: 0,
+  value: "0",
   startsNewNumber: false,
   pending: null,
   hasSecondOperand: false,
   error: null,
   finishedEquation: null,
 };
+
+const operandFrom = (typedText: string) => typedText.replace(/\.$/, "");
 
 function typeCharacter(
   state: CalculatorState,
@@ -47,7 +50,7 @@ function typeCharacter(
   return {
     ...state,
     text: nextText,
-    value: Number(nextText),
+    value: operandFrom(nextText),
     startsNewNumber: false,
     hasSecondOperand: true,
     error: null,
@@ -64,7 +67,7 @@ function pressLocalKey(state: CalculatorState, keyId: KeyId): CalculatorState {
     const shortenedText = state.text.slice(0, -1) || "0";
     return state.startsNewNumber
       ? state
-      : { ...state, text: shortenedText, value: Number(shortenedText) };
+      : { ...state, text: shortenedText, value: operandFrom(shortenedText) };
   }
   if (!isBinaryOperation(keyId)) return state;
   if (state.pending)
@@ -113,9 +116,9 @@ const pendingOperationLine = ({ text, operation }: PendingOperation) =>
 function applyResult(
   state: CalculatorState,
   request: OperationRequest,
-  result: number,
+  { result, display }: ResultResponse,
 ): CalculatorState {
-  const resultText = formatResult(result);
+  const resultText = formatDisplay(display);
   const stateShowingResult: CalculatorState = {
     ...state,
     text: resultText,
@@ -158,7 +161,7 @@ export function reducer(
     case "key":
       return pressLocalKey(state, action.id);
     case "succeeded":
-      return applyResult(state, action.request, action.result);
+      return applyResult(state, action.request, action.response);
     case "rejected":
       return {
         ...initialState,

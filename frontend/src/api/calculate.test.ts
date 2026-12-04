@@ -9,7 +9,7 @@ import { ApiValidationError, callOperation } from "./calculate";
 import { apiClient } from "./client";
 
 const sqrtOfOne = () =>
-  callOperation({ operation: "sqrt", firstOperand: 1 }).catch(
+  callOperation({ operation: "sqrt", firstOperand: "1" }).catch(
     (caught: unknown) => caught,
   );
 
@@ -19,19 +19,23 @@ describe("callOperation", () => {
 
     await callOperation({
       operation: "add",
-      firstOperand: 2,
-      secondOperand: 3,
+      firstOperand: "2",
+      secondOperand: "3",
     });
 
     expect(await sentRequests()).toEqual([
-      { path: "/api/add", body: { firstOperand: 2, secondOperand: 3 } },
+      { path: "/api/add", body: { firstOperand: "2", secondOperand: "3" } },
     ]);
   });
 
-  it("returns the result from the response", async () => {
+  it("returns the result and display from the response", async () => {
     await expect(
-      callOperation({ operation: "add", firstOperand: 2, secondOperand: 3 }),
-    ).resolves.toBe(5);
+      callOperation({
+        operation: "add",
+        firstOperand: "2",
+        secondOperand: "3",
+      }),
+    ).resolves.toEqual({ result: "5", display: "5" });
   });
 
   it("gives up on a request after 10 seconds", () => {
@@ -40,7 +44,10 @@ describe("callOperation", () => {
 
   it("does not compile a two-number operation without its second operand", () => {
     // @ts-expect-error secondOperand is required for add
-    const operationCall: OperationCall = { operation: "add", firstOperand: 2 };
+    const operationCall: OperationCall = {
+      operation: "add",
+      firstOperand: "2",
+    };
 
     expect(operationCall.operation).toBe("add");
   });
@@ -53,7 +60,7 @@ describe("callOperation", () => {
     );
 
     await expect(
-      callOperation({ operation: "sqrt", firstOperand: -1 }),
+      callOperation({ operation: "sqrt", firstOperand: "-1" }),
     ).rejects.toThrow(new ApiValidationError("Nope"));
   });
 

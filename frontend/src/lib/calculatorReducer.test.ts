@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { evaluate } from "../mocks/handlers";
+import type { ResultResponse } from "../models/apiResponses";
 import type { CalculatorState } from "../models/calculatorState";
+import type { KeyId } from "../models/key";
 import { keyIdFor } from "./keys";
 import {
   displayOf,
@@ -27,12 +29,31 @@ function run(
         state,
         "error" in answer
           ? { type: "rejected", message: answer.error }
-          : { type: "succeeded", request, result: answer.result },
+          : { type: "succeeded", request, response: answer },
       );
     }
   }
   return state;
 }
+
+function answerWith(
+  state: CalculatorState,
+  triggerKey: KeyId,
+  response: ResultResponse,
+): CalculatorState {
+  const request = requestFor(state, triggerKey)!;
+  return reducer(state, { type: "succeeded", request, response });
+}
+
+const oneThird: ResultResponse = {
+  result: `0.${"3".repeat(34)}`,
+  display: "0.333333333333333",
+};
+
+const oneOverTenToTheEleventh: ResultResponse = {
+  result: `1.${"0".repeat(33)}E-11`,
+  display: "1e-11",
+};
 
 const shown = (keys: string) => {
   const { value, pending } = displayOf(run(keys));
@@ -105,5 +126,122 @@ describe("calculator state", () => {
     const failed = run("1 / 0 =");
 
     expect(run("Escape", failed).error).toBeNull();
+  });
+
+  it.each([
+    ["0.10", "0.10", "0.10"],
+    ["5.", "5.", "5"],
+    [".", "0.", "0"],
+    ["1.5 Backspace", "1.", "1"],
+    ["1 Backspace", "0", "0"],
+  ])("typing %s keeps text %s and value %s", (keys, text, value) => {
+    expect(run(keys)).toMatchObject({ text, value });
+  });
+
+  it("keeps the typed dot on the pending line and sends the operand without it", () => {
+    const state = run("5. + 3");
+
+    expect(displayOf(run("5. +")).pending).toBe("5. +");
+    expect(requestFor(state, "equals")?.operationCall).toEqual({
+      operation: "add",
+      firstOperand: "5",
+      secondOperand: "3",
+    });
+  });
+
+  describe("chaining a full-precision result", () => {
+    it("sends the full result after an operator", () => {
+      const chained = answerWith(run("1 / 3"), "multiply", oneThird);
+
+      expect(requestFor(run("3", chained), "equals")?.operationCall).toEqual({
+        operation: "multiply",
+        firstOperand: oneThird.result,
+        secondOperand: "3",
+      });
+    });
+
+    it("sends the full result when an operator follows equals", () => {
+      const finished = answerWith(run("1 / 3"), "equals", oneThird);
+
+      expect(
+        requestFor(run("1", run("+", finished)), "equals")?.operationCall,
+      ).toEqual({
+        operation: "add",
+        firstOperand: oneThird.result,
+        secondOperand: "1",
+      });
+    });
+
+    it("sends the full result to sqrt", () => {
+      const finished = answerWith(run("1 / 3"), "equals", oneThird);
+
+      expect(requestFor(finished, "sqrt")?.operationCall).toEqual({
+        operation: "sqrt",
+        firstOperand: oneThird.result,
+      });
+    });
+
+    it("shows the rounded display text", () => {
+      const finished = answerWith(run("1 / 3"), "equals", oneThird);
+
+      expect(displayOf(finished).value).toBe("0.333333333333333");
+    });
+  });
+
+  describe("scientific notation results", () => {
+    it("shows the value with a true minus sign", () => {
+      const finished = answerWith(
+        run("1 / 3"),
+        "equals",
+        oneOverTenToTheEleventh,
+      );
+
+      expect(displayOf(finished).value).toBe("1e−11");
+    });
+
+    it("shows the value on the pending line when chaining", () => {
+      const chained = answerWith(
+        run("1 / 3"),
+        "multiply",
+        oneOverTenToTheEleventh,
+      );
+
+      expect(displayOf(chained).pending).toBe("1e−11 ×");
+    });
+
+    it("shows the value in the finished equation", () => {
+      const chained = answerWith(
+        run("1 / 3"),
+        "multiply",
+        oneOverTenToTheEleventh,
+      );
+
+      const finished = answerWith(run("2", chained), "equals", {
+        result: "2E-11",
+        display: "2e-11",
+      });
+
+      expect(displayOf(finished).pending).toBe("1e−11 × 2 =");
+    });
+
+    it("ignores Backspace", () => {
+      const finished = answerWith(
+        run("1 / 3"),
+        "equals",
+        oneOverTenToTheEleventh,
+      );
+
+      expect(run("Backspace", finished)).toEqual(finished);
+    });
+
+    it("starts a new number when a digit follows", () => {
+      const finished = answerWith(
+        run("1 / 3"),
+        "equals",
+        oneOverTenToTheEleventh,
+      );
+
+      expect(run("7", finished)).toMatchObject({ text: "7", value: "7" });
+    });
   });
 });

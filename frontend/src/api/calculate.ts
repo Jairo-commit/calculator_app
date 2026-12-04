@@ -8,13 +8,13 @@ export class ApiValidationError extends Error {}
 export async function callOperation({
   operation,
   ...operands
-}: OperationCall): Promise<number> {
+}: OperationCall): Promise<ResultResponse> {
   try {
     const { data } = await apiClient.post<ResultResponse>(
       `/${operation}`,
       operands,
     );
-    return data.result;
+    return data;
   } catch (error) {
     if (
       axios.isAxiosError<Partial<ErrorResponse>>(error) &&

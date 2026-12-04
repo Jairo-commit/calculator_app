@@ -2,13 +2,13 @@ import type { BinaryOperation } from "./operation";
 
 export interface PendingOperation {
   operation: BinaryOperation;
-  value: number;
+  value: string;
   text: string;
 }
 
 export interface CalculatorState {
   text: string;
-  value: number;
+  value: string;
   startsNewNumber: boolean;
   pending: PendingOperation | null;
   hasSecondOperand: boolean;
